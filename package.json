@@ -1,0 +1,45 @@
+{
+  "name": "seekquel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Turn book pages into word searches. Read, discover, and play together.",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "test:e2e": "playwright test",
+    "check": "node scripts/check.js",
+    "db:migrate": "node scripts/db.js migrate",
+    "db:seed": "node scripts/db.js seed",
+    "data:import": "node scripts/import-sqlite.js",
+    "configure:vercel": "node scripts/configure-vercel.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.4.1",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "7.5.1",
+    "helmet": "7.2.0",
+    "lucide-react": "0.577.0",
+    "multer": "^2.0.2",
+    "postgres": "^3.4.7",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-router-dom": "7.11.0",
+    "sharp": "^0.34.5",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.119.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@vitejs/plugin-react": "5.1.2",
+    "esbuild": "^0.27.7",
+    "jsdom": "^25.0.1",
+    "vite": "7.3.0"
+  }
+}

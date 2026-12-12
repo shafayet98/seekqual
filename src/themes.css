@@ -1,0 +1,514 @@
+:root {
+  color-scheme: light;
+}
+
+.mobile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.theme-toggle {
+  border: 1px solid var(--line);
+  color: var(--green);
+}
+.topbar-right .theme-toggle {
+  margin-right: 12px;
+}
+.language-picker {
+  padding-bottom: 23px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 25px;
+}
+.language-picker label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--green);
+  margin: 0;
+}
+.language-picker select {
+  max-width: 300px;
+}
+.language-picker p {
+  font-size: 11px;
+  color: #87957a;
+  line-height: 1.8;
+  margin: 10px 0 0;
+  max-width: 430px;
+}
+.translation-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #879b70;
+  font-size: 10px;
+  margin-top: 10px;
+}
+.community-section {
+  border-top: 1px solid var(--line);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1a211b;
+  --white: #222b23;
+  --ink: #e3e8d9;
+  --muted: #a3af97;
+  --green: #b1c795;
+  --green-dark: #c3d5ab;
+  --line: #364132;
+  --sage: #323e2b;
+  --dark-muted: #a4b198;
+  --dark-faint: #88987d;
+  --dark-accent: #bdcfa6;
+  --dark-surface: #222b23;
+  --dark-inset: #1d251e;
+  --dark-soft: #2b3629;
+}
+
+[data-theme="dark"] ::selection {
+  background: #596e43;
+  color: #f0f4e9;
+}
+[data-theme="dark"] .sidebar {
+  background: #20281f;
+}
+[data-theme="dark"] .mobile-header {
+  background: #1a211bf5;
+}
+[data-theme="dark"] :is(.puzzle-card, .panel, .form-control) {
+  background: var(--dark-surface);
+  border-color: var(--line);
+}
+[data-theme="dark"] :is(.form-control, .stack-form .form-control) {
+  color: var(--ink);
+}
+[data-theme="dark"] .form-control::placeholder {
+  color: #829277;
+}
+[data-theme="dark"] .form-control:focus {
+  border-color: #8fa876;
+  box-shadow: 0 0 0 3px #8fa8761a;
+}
+[data-theme="dark"] .form-control[disabled] {
+  background: var(--dark-inset);
+}
+[data-theme="dark"] :is(.dialog-card, .settings-panel) {
+  border-color: var(--line);
+}
+[data-theme="dark"] .btn-forest {
+  color: #1b2917;
+}
+[data-theme="dark"] .btn-forest:hover {
+  color: #1b2917;
+}
+[data-theme="dark"] :is(.btn-paper, .share-button) {
+  border-color: #55644a;
+  color: #c4d2b2;
+}
+[data-theme="dark"]
+  :is(
+    .btn-paper:hover,
+    .btn-paper:focus,
+    .profile-edit,
+    .completion-banner > .btn
+  ) {
+  background: #323f2d;
+  color: #d7e4c5;
+  border-color: #5b6d4b;
+}
+[data-theme="dark"]
+  :is(
+    .icon-button:hover,
+    .side-nav > a:hover,
+    .category-tabs > button:hover,
+    .word-is-found:hover
+  ) {
+  background: #34422d;
+  color: #ccdab9;
+}
+[data-theme="dark"]
+  :is(
+    .side-nav > a.active,
+    .category-tabs > button.active,
+    .difficulty-option.selected,
+    .saved-action
+  ) {
+  background: #35442c;
+  border-color: #546742;
+  color: #d1e1bd;
+}
+[data-theme="dark"] .side-nav > a {
+  color: #a9b79c;
+}
+[data-theme="dark"]
+  :is(
+    .avatar,
+    .tiny-new,
+    .panel-step-heading > span,
+    .empty-icon,
+    .dialog-emblem,
+    .start-emblem,
+    .how-step > span,
+    .pronunciation-button
+  ) {
+  background: #33412c;
+  border-color: #45533c;
+  color: #bacda3;
+}
+[data-theme="dark"] .avatar.profile-avatar {
+  background: #3a4a30;
+  border-color: #526344;
+  color: #d2dfc0;
+}
+[data-theme="dark"]
+  :is(
+    .create-aside,
+    .profile-banner,
+    .info-note,
+    .private-note,
+    .dictionary-example
+  ) {
+  background: #293526;
+  border-color: #3d4c33;
+}
+[data-theme="dark"] :is(.upload-zone, .difficulty-option, .leaderboard-empty) {
+  background: var(--dark-inset);
+  border-color: #425337;
+}
+[data-theme="dark"] .upload-zone.drag-over {
+  background: #35452b;
+  border-color: #a2bb83;
+}
+[data-theme="dark"] .upload-zone > .btn {
+  background: var(--dark-surface);
+}
+[data-theme="dark"] .word-progress {
+  background: #3a4931;
+}
+[data-theme="dark"] .word-progress > span {
+  background: #a9c28b;
+}
+[data-theme="dark"] .word-check {
+  border-color: #5b6e4d;
+  color: #35472b;
+}
+[data-theme="dark"] .board-start-overlay {
+  background: #20291feb;
+}
+[data-theme="dark"] .grid-cell {
+  color: #d5e1c8;
+}
+[data-theme="dark"] .grid-cell.highlighted-cell {
+  color: #30452a;
+}
+[data-theme="dark"] .anchor-cell {
+  box-shadow: inset 0 0 0 1.5px #809969;
+}
+[data-theme="dark"] :is(.completion-banner, .your-entry) {
+  background: #304028;
+  border-color: #506640;
+}
+[data-theme="dark"] .completion-icon {
+  background: #3c4e31;
+  border-color: #5b7049;
+  color: #ccdcad;
+}
+[data-theme="dark"] .modal-backdrop-custom {
+  background: #080e0bd6;
+}
+[data-theme="dark"] .sidebar-scrim {
+  background: #090f0cbd;
+}
+[data-theme="dark"] .toast-note {
+  background: #2d3c26;
+  border-color: #597347;
+  color: #d0e3b7;
+}
+[data-theme="dark"] .error-note {
+  background: #3c2e24;
+  border-color: #6c4e36;
+  color: #e0b78d;
+}
+[data-theme="dark"] .speaking {
+  background: #405730;
+}
+[data-theme="dark"] .profile-decoration {
+  color: #35432d;
+}
+[data-theme="dark"] .inline-difficulty {
+  background: #32412a;
+  border-color: #526841;
+  color: #bdd5a3;
+}
+[data-theme="dark"] .inline-difficulty.medium {
+  background: #403a27;
+  border-color: #65583b;
+  color: #d2c193;
+}
+[data-theme="dark"] .inline-difficulty.hard {
+  background: #3c3045;
+  border-color: #5f4b6b;
+  color: #cfb8e1;
+}
+[data-theme="dark"] .leaderboard-list > li > a > small {
+  background: #3e5232;
+  color: #bed6a2;
+}
+
+/* Muted text stays legible on dark paper, including form labels and dialogs. */
+[data-theme="dark"]
+  :is(
+    .sidebar-intro,
+    .nav-label,
+    .account-link small,
+    .help-link,
+    .guest-account > span,
+    .breadcrumb-tagline,
+    .topbar-right,
+    .hero-copy > p,
+    .hero-footnote,
+    .section-heading p,
+    .puzzle-count,
+    .category-tabs > button,
+    .search-field,
+    .search-field input,
+    .sort-field,
+    .sort-field select,
+    .card-category,
+    .card-category > span,
+    .card-book,
+    .card-creator,
+    .card-plays,
+    .save-button,
+    .personal-best,
+    .bottom-invitation p,
+    .bottom-invitation > a,
+    .site-footer,
+    .back-link,
+    .page-heading > p:last-child,
+    .panel-step-heading p,
+    .upload-zone > p,
+    .upload-zone > small,
+    .photo-tips,
+    .difficulty-option > span:not(.difficulty-dots),
+    .difficulty-option > small,
+    .title-label > span,
+    .generate-footer > p,
+    .generate-footer > p > span,
+    .upload-disclosure,
+    .create-aside > p,
+    .check-list li span,
+    .aside-bottom,
+    .sample-link > span,
+    .info-note p,
+    .empty-state > p,
+    .profile-copy > p,
+    .joined-label,
+    .profile-stats span,
+    .settings-title > span,
+    .avatar-setting p,
+    .field-hint,
+    .account-email span,
+    .play-eyebrow,
+    .play-heading > div > p,
+    .play-heading > div > p > span,
+    .board-topline > span,
+    .board-start-overlay p,
+    .board-start-overlay small,
+    .board-instructions,
+    .board-instructions small,
+    .selection-status,
+    .word-learning-tip p,
+    .word-learning-tip p > span,
+    .play-book-note > span,
+    .private-note small,
+    .leaderboard-panel > p,
+    .leaderboard-empty > small,
+    .leaderboard-list > li,
+    .rank,
+    .completion-banner p,
+    .dialog-card > .muted,
+    .auth-switch,
+    .how-step p,
+    .pronunciation-row,
+    .dictionary-footer,
+    .language-picker p,
+    .translation-label
+  ) {
+  color: var(--dark-muted);
+}
+[data-theme="dark"]
+  :is(
+    .brand-mark,
+    .eyebrow,
+    h1 em,
+    .green-dot,
+    .theme-toggle,
+    .guest-account > span > button,
+    .top-signin,
+    .tab-count,
+    .title-label,
+    .stack-form label,
+    .difficulty-option > strong,
+    .create-aside h3,
+    .check-list strong,
+    .check-list > li > svg,
+    .aside-star,
+    .aside-bottom > svg,
+    .sample-link,
+    .info-note strong,
+    .profile-stats strong,
+    .profile-puzzles-heading > .plain-link,
+    .form-action-row > .plain-link,
+    .account-email strong,
+    .game-timer,
+    .found-counter,
+    .word-is-found,
+    .word-learning-tip,
+    .play-book-note > p,
+    .play-book-note a,
+    .private-note,
+    .leaderboard-title,
+    .leaderboard-title h3,
+    .leaderboard-empty > span,
+    .leaderboard-list > li > strong,
+    .completion-banner h2,
+    .auth-switch > button,
+    .how-step h3,
+    .dictionary-word > span,
+    .dictionary-definition,
+    .dictionary-example > p,
+    .dictionary-example > span,
+    .word-list-item > svg,
+    .board-start-overlay small > button
+  ) {
+  color: var(--dark-accent);
+}
+[data-theme="dark"] .word-list-item:disabled {
+  color: #b2bea7;
+}
+[data-theme="dark"] :is(.found-counter > small, .how-step small) {
+  color: var(--dark-faint);
+}
+[data-theme="dark"]
+  :is(
+    .card-meta,
+    .personal-best,
+    .help-link,
+    .search-field,
+    .board-topline,
+    .board-instructions,
+    .word-learning-tip,
+    .generate-footer,
+    .aside-bottom,
+    .settings-title,
+    .form-action-row,
+    .leaderboard-list > li
+  ) {
+  border-color: var(--line);
+}
+[data-theme="dark"] .search-field input::placeholder {
+  color: #8b9a7f;
+}
+[data-theme="dark"] .dialog-card .stack-form label {
+  color: #bdcfa6;
+}
+
+/* The illustrations keep their original color palette on a quieter dark backing. */
+[data-theme="dark"] .sage {
+  background: #34412c;
+}
+[data-theme="dark"] .peach {
+  background: #49392e;
+}
+[data-theme="dark"] .lavender {
+  background: #383041;
+}
+[data-theme="dark"] .butter {
+  background: #44402a;
+}
+[data-theme="dark"] .sky {
+  background: #293e3c;
+}
+[data-theme="dark"] .rose {
+  background: #44312e;
+}
+[data-theme="dark"] .cover-word {
+  color: #c8d7b4;
+}
+[data-theme="dark"] .peach .cover-word {
+  color: #e2c8ac;
+}
+[data-theme="dark"] .lavender .cover-word {
+  color: #cfbddc;
+}
+[data-theme="dark"] .butter .cover-word {
+  color: #d9d0a8;
+}
+[data-theme="dark"] .sky .cover-word {
+  color: #bed5ca;
+}
+[data-theme="dark"] .rose .cover-word {
+  color: #dfbfb0;
+}
+[data-theme="dark"] .tiny-book-stack svg {
+  background: #34412b;
+  color: #a3b889;
+}
+[data-theme="dark"] .tiny-book-stack svg:nth-child(2) {
+  background: #473e2e;
+  color: #bda783;
+}
+[data-theme="dark"] .tiny-book-stack svg:nth-child(3) {
+  background: #3b3345;
+  color: #b5a3c3;
+}
+
+@media (max-width: 767px) {
+  .language-picker select {
+    max-width: none;
+  }
+  .language-picker p {
+    font-size: 12px;
+  }
+  .translation-label {
+    font-size: 10px;
+    line-height: 1.8;
+  }
+  .mobile-header-actions .icon-button {
+    width: 35px;
+    height: 35px;
+  }
+}
+
+.auth-message {
+  color: var(--green);
+  margin-top: 24px;
+}
+.auth-message p {
+  margin: 13px 0 20px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.forgot-password {
+  font-size: 10px;
+  color: var(--green);
+  align-self: flex-end;
+  margin-top: -7px;
+}
+.recovery-page {
+  max-width: 650px;
+}
+.recovery-page h1 {
+  font-size: 42px;
+  line-height: 1.1;
+  margin: 15px 0;
+}
+.recovery-form {
+  padding: 25px;
+  margin-top: 28px;
+}

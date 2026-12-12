@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+!.env.test.example
+.vercel/
+.railway/
+data/*
+!data/.gitkeep
+playwright-report/
+test-results/
+*.log
+.DS_Store
+coverage/
