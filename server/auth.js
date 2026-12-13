@@ -163,6 +163,28 @@ export function createSupabaseAuth(config) {
         ? { identity: identity(data) }
         : { requiresEmailConfirmation: true };
     },
+    async resendSignup(req, res, email) {
+      const { error } = await client(req, res).auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo: `${config.siteUrl}/api/auth/callback` },
+      });
+      failure(
+        error,
+        "The confirmation email could not be sent. Please try again later.",
+      );
+    },
+    async verifySignup(req, res, tokenHash) {
+      const { data, error } = await client(req, res).auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "email",
+      });
+      failure(
+        error,
+        "This confirmation link has expired or was already used. Request a new confirmation email.",
+      );
+      return identity(data);
+    },
     signIn,
     async signOut(req, res) {
       if (!configured) return;

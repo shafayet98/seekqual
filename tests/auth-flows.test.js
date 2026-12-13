@@ -22,6 +22,37 @@ test("confirmation-required signup explains the next step without signing in", a
   assert(!cookieFrom(result));
   assert.equal((await request(app, "GET", "/api/auth/me")).json.user, null);
 });
+test("signup confirmation works without the original cookies, is single use, and cannot reset passwords", async () => {
+  const tokenHash = auth.issueSignupToken("confirmation@example.com");
+  const preview = await request(app, "GET", `/api/auth/confirm-email?tokenHash=${tokenHash}`);
+  assert.equal(preview.status, 404);
+  const confirmed = await request(app, "POST", "/api/auth/confirm-email", {
+    body: { tokenHash, type: "recovery", next: "/reset-password" },
+  });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.json.user.email, "confirmation@example.com");
+  const cookie = cookieFrom(confirmed);
+  assert.equal((await request(app, "GET", "/api/auth/me", { cookie })).json.user.id, confirmed.json.user.id);
+  assert.equal((await request(app, "GET", "/api/auth/recovery", { cookie })).json.valid, false);
+  assert.equal((await request(app, "POST", "/api/auth/reset-password", {
+    cookie, body: { newPassword: "cannot-reset-from-confirmation" },
+  })).status, 403);
+  const replay = await request(app, "POST", "/api/auth/confirm-email", { body: { tokenHash } });
+  assert.equal(replay.status, 400);
+  assert(!cookieFrom(replay));
+  assert.equal((await request(app, "POST", "/api/auth/confirm-email", { body: {} })).status, 400);
+});
+test("confirmation email requests do not reveal whether an account exists", async () => {
+  const known = await request(app, "POST", "/api/auth/resend-confirmation", {
+    body: { email: "confirmation@example.com" },
+  });
+  const unknown = await request(app, "POST", "/api/auth/resend-confirmation", {
+    body: { email: "unknown@example.com" },
+  });
+  assert.equal(known.status, 200);
+  assert.deepEqual(known.json, unknown.json);
+  assert.deepEqual(auth.confirmationEmails, ["confirmation@example.com", "unknown@example.com"]);
+});
 test("recovery emails do not reveal whether the account exists", async () => {
   const signup = await request(app, "POST", "/api/auth/register", {
     body: credentials,
@@ -148,6 +179,8 @@ test("invalid callback codes redirect only to the configured frontend", async ()
     result.headers.location,
     "http://seekquel.test/auth/result?error=link",
   );
+  const recovery = await request(app, "GET", "/api/auth/callback?code=invalid&next=/reset-password");
+  assert.equal(recovery.headers.location, "http://seekquel.test/auth/result?error=link&flow=recovery");
 });
 test("concurrent starts reuse one attempt, and concurrent word discoveries are both saved", async () => {
   const login = await request(app, "POST", "/api/auth/login", {

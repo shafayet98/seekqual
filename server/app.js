@@ -64,6 +64,15 @@ export function createApp({ db, auth, config }) {
         "You’ve reached the hourly page-reading limit. Please try again later.",
     },
   });
+  const emailLimit = rateLimit({
+    windowMs: 15 * 60000,
+    limit: 5,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: {
+      error: "Too many email requests. Please try again in 15 minutes.",
+    },
+  });
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8 },
@@ -224,6 +233,36 @@ export function createApp({ db, auth, config }) {
     }),
   );
   app.post(
+    "/api/auth/resend-confirmation",
+    emailLimit,
+    route(async (req, res) => {
+      if (!validEmail(req.body.email))
+        throw new AppError("Please enter a valid email address.");
+      await auth.resendSignup(req, res, req.body.email.trim().toLowerCase());
+      res.json({
+        message:
+          "If your email is awaiting confirmation, a new confirmation link is on its way. Open the newest email to continue.",
+      });
+    }),
+  );
+  app.post(
+    "/api/auth/confirm-email",
+    authLimit,
+    route(async (req, res) => {
+      const { tokenHash } = req.body;
+      if (typeof tokenHash !== "string" || !tokenHash || tokenHash.length > 2048)
+        throw new AppError(
+          "This confirmation link is incomplete. Request a new confirmation email.",
+        );
+      const identity = await auth.verifySignup(req, res, tokenHash);
+      const user = await identify(identity);
+      if (!user) throw new AppError("This session is no longer valid.", 401);
+      // Confirming email never grants permission to reset a password.
+      res.clearCookie("seekquel_recovery", cookieOptions);
+      res.json({ user: publicUser(user, true) });
+    }),
+  );
+  app.post(
     "/api/auth/login",
     authLimit,
     route(async (req, res) => {
@@ -303,7 +342,10 @@ export function createApp({ db, auth, config }) {
         );
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
-        res.redirect(`${config.siteUrl}/auth/result?error=link`);
+        const recovery = req.query.next === "/reset-password";
+        res.redirect(
+          `${config.siteUrl}/auth/result?error=link${recovery ? "&flow=recovery" : ""}`,
+        );
       }
     }),
   );

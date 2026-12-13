@@ -99,3 +99,53 @@ test("an unconfigured provider permits guest browsing and refuses account operat
     (e) => e.status === 503,
   );
 });
+
+test("email token verification works through the real SDK without a signup browser cookie", async () => {
+  let calls = 0;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), "https://example.supabase.co/auth/v1/verify");
+    assert.equal(options.method, "POST");
+    const body = JSON.parse(options.body);
+    assert.equal(body.token_hash, "email-token-hash");
+    assert.equal(body.type, "email");
+    assert.equal(body.code_verifier, undefined);
+    calls++;
+    return new Response(JSON.stringify({ ...session, user }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const auth = createSupabaseAuth({
+    supabaseUrl: "https://example.supabase.co",
+    supabaseKey: "test-publishable-key",
+    production: true,
+    siteUrl: "https://seekquel.test",
+  });
+  const savedCookies = [];
+  const identity = await auth.verifySignup(
+    { cookies: {} },
+    { cookie: (...args) => savedCookies.push(args), clearCookie() {} },
+    "email-token-hash",
+  );
+  assert.equal(identity.user.id, userId);
+  assert.equal(identity.sessionId, sessionId);
+  assert.equal(calls, 1);
+  assert(savedCookies.length > 0);
+  assert(savedCookies.every(([, , options]) => options.httpOnly && options.secure));
+});
+
+test("rejected email tokens never create an identity or session cookie", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    code: "otp_expired", message: "Token has expired or is invalid",
+  }), { status: 403, headers: { "Content-Type": "application/json" } });
+  const auth = createSupabaseAuth({
+    supabaseUrl: "https://example.supabase.co",
+    supabaseKey: "test-publishable-key",
+    siteUrl: "https://seekquel.test",
+  });
+  const savedCookies = [];
+  await assert.rejects(auth.verifySignup(
+    { cookies: {} }, { cookie: (...args) => savedCookies.push(args), clearCookie() {} }, "expired-token",
+  ), /expired/);
+  assert.equal(savedCookies.length, 0);
+});

@@ -5,17 +5,33 @@ import { AppError } from "../server/ai.js";
 export function createFakeAuth({ confirmation = false } = {}) {
   const users = new Map(),
     sessions = new Map(),
-    codes = new Map();
+    codes = new Map(),
+    signupTokens = new Map();
   const auth = {
     configured: true,
     confirmation,
     recoveryEmails: [],
+    confirmationEmails: [],
     users,
     sessions,
     issueCode(email, recovery = false) {
       const code = randomBytes(20).toString("hex");
       codes.set(code, { user: users.get(email), recovery });
       return code;
+    },
+    issueSignupToken(email) {
+      const token = randomBytes(32).toString("hex");
+      signupTokens.set(token, users.get(email));
+      return token;
+    },
+    async verifySignup(req, res, tokenHash) {
+      const user = signupTokens.get(tokenHash);
+      signupTokens.delete(tokenHash);
+      if (!user) throw new AppError("This confirmation link has expired or was already used.");
+      return signInAs(user, res);
+    },
+    async resendSignup(req, res, email) {
+      auth.confirmationEmails.push(email);
     },
     async resolve(req) {
       return sessions.get(req.cookies.seekquel_session) || null;

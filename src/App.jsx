@@ -186,6 +186,7 @@ function AuthModal() {
     [message, setMessage] = useState("");
   const register = authMode === "register";
   const recovering = authMode === "recovery";
+  const confirming = authMode === "confirmation";
   const close = React.useCallback(() => setAuthMode(null), [setAuthMode]);
   async function submit(e) {
     e.preventDefault();
@@ -194,13 +195,13 @@ function AuthModal() {
     const form = Object.fromEntries(new FormData(e.currentTarget));
     try {
       const data = await api(
-        `/auth/${recovering ? "forgot-password" : register ? "register" : "login"}`,
+        `/auth/${confirming ? "resend-confirmation" : recovering ? "forgot-password" : register ? "register" : "login"}`,
         {
           method: "POST",
           body: form,
         },
       );
-      if (recovering || data.requiresEmailConfirmation) {
+      if (recovering || confirming || data.requiresEmailConfirmation) {
         setMessage(data.message);
         return;
       }
@@ -220,11 +221,13 @@ function AuthModal() {
   return (
     <Modal
       title={
-        recovering
-          ? "Recover your account"
-          : register
-            ? "Create your account"
-            : "Welcome back"
+        confirming
+          ? "Confirm your email"
+          : recovering
+            ? "Recover your account"
+            : register
+              ? "Create your account"
+              : "Welcome back"
       }
       onClose={close}
     >
@@ -233,23 +236,39 @@ function AuthModal() {
       </div>
       <p className="eyebrow">A SPACE FOR CURIOUS MINDS</p>
       <h2>
-        {recovering
-          ? "Find your way back."
-          : register
-            ? "Start your next chapter."
-            : "Back for another chapter?"}
+        {confirming
+          ? "One more step to your next chapter."
+          : recovering
+            ? "Find your way back."
+            : register
+              ? "Start your next chapter."
+              : "Back for another chapter?"}
       </h2>
       <p className="muted">
-        {recovering
-          ? "We’ll send you a link to choose a new password. Open it in this browser."
-          : register
-            ? "Save your discoveries, share your puzzles, and make every word count."
-            : "Sign in to your personal little corner of the library."}
+        {confirming
+          ? "We’ll send a fresh confirmation link to your email address."
+          : recovering
+            ? "We’ll send you a link to choose a new password. Open it in this browser."
+            : register
+              ? "Save your discoveries, share your puzzles, and make every word count."
+              : "Sign in to your personal little corner of the library."}
       </p>
       {message ? (
         <div className="auth-message" role="status">
           <CheckCircle2 size={24} />
           <p>{message}</p>
+          {register && (
+            <button
+              className="plain-link"
+              onClick={() => {
+                setMessage("");
+                setError("");
+                setAuthMode("confirmation");
+              }}
+            >
+              Resend confirmation email
+            </button>
+          )}
           <button
             className="btn btn-paper full-width"
             onClick={() => {
@@ -290,7 +309,7 @@ function AuthModal() {
               autoComplete="email"
             />
           </label>
-          {!recovering && (
+          {!recovering && !confirming && (
             <label>
               Password
               <input
@@ -307,7 +326,7 @@ function AuthModal() {
               />
             </label>
           )}
-          {!register && !recovering && (
+          {!register && !recovering && !confirming && (
             <button
               type="button"
               className="plain-link forgot-password"
@@ -326,11 +345,13 @@ function AuthModal() {
               <LoaderCircle className="spin" size={18} />
             ) : (
               <>
-                {recovering
-                  ? "Send recovery link"
-                  : register
-                    ? "Create account"
-                    : "Sign in"}
+                {confirming
+                  ? "Send confirmation email"
+                  : recovering
+                    ? "Send recovery link"
+                    : register
+                      ? "Create account"
+                      : "Sign in"}
                 <ArrowRight size={18} />
               </>
             )}
@@ -356,20 +377,95 @@ function AuthModal() {
 
 function AuthResultPage() {
   const { setAuthMode } = useApp();
+  const { search } = useLocation();
+  const recovering = new URLSearchParams(search).get("flow") === "recovery";
   return (
     <div className="page-wrap inner-page">
       <EmptyState
         icon={LockKeyhole}
         title="Let’s try a fresh link."
-        text="This email link has expired, was already used, or was opened in another browser. Request a new link and open it in the browser where you started."
+        text={
+          recovering
+            ? "This recovery link has expired, was already used, or was opened in another browser. Request a new recovery email and open it in the browser where you started."
+            : "We couldn’t complete your email confirmation. Your email may already be confirmed—try signing in with your password, or request a new confirmation email. Older links must open in the browser where you signed up."
+        }
         action={
-          <button
-            className="btn btn-forest"
-            onClick={() => setAuthMode("recovery")}
-          >
-            Request a recovery link
-            <ArrowRight size={17} />
-          </button>
+          <div className="d-flex gap-3 flex-wrap justify-content-center">
+            <button
+              className="btn btn-forest"
+              onClick={() => setAuthMode(recovering ? "recovery" : "confirmation")}
+            >
+              {recovering ? "Request a recovery link" : "Resend confirmation email"}
+              <ArrowRight size={17} />
+            </button>
+            <button className="btn btn-paper" onClick={() => setAuthMode("login")}>
+              Sign in
+            </button>
+          </div>
+        }
+      />
+    </div>
+  );
+}
+
+function ConfirmEmailPage() {
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  const { setUser, setAuthMode, notify } = useApp();
+  const tokenHash = new URLSearchParams(search).get("token_hash");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function confirm() {
+    setBusy(true);
+    setError("");
+    try {
+      const data = await api("/auth/confirm-email", {
+        method: "POST",
+        body: { tokenHash },
+      });
+      setUser(data.user);
+      navigate("/", { replace: true });
+      notify("Your email is confirmed. Welcome to Seekquel!");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="page-wrap inner-page">
+      <EmptyState
+        icon={BookOpen}
+        title={
+          tokenHash
+            ? "Welcome to your next chapter."
+            : "This confirmation link is incomplete."
+        }
+        text="Confirm your email address to finish setting up your account."
+        action={
+          <div className="auth-message">
+            {error && <ErrorNote>{error}</ErrorNote>}
+            {tokenHash && !error && (
+              <button className="btn btn-forest" disabled={busy} onClick={confirm}>
+                {busy ? (
+                  <LoaderCircle className="spin" size={18} />
+                ) : (
+                  "Confirm email address"
+                )}
+              </button>
+            )}
+            {(!tokenHash || error) && (
+              <button
+                className="btn btn-forest"
+                onClick={() => setAuthMode("confirmation")}
+              >
+                Resend confirmation email
+              </button>
+            )}
+            <button className="plain-link" onClick={() => setAuthMode("login")}>
+              Already confirmed? Sign in
+            </button>
+          </div>
         }
       />
     </div>
@@ -689,6 +785,7 @@ function Layout() {
             <Route path="/profile/:id" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/confirm-email" element={<ConfirmEmailPage />} />
             <Route path="/auth/result" element={<AuthResultPage />} />
             <Route
               path="*"

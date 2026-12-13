@@ -24,7 +24,10 @@ In Authentication:
 - Configure custom SMTP before public signup/recovery tests; the built-in email sender is for limited development use.
 - Set **Site URL** to the canonical Vercel/frontend origin.
 - Allow `https://YOUR-WEB-DOMAIN/api/auth/callback**` as a redirect URL. The suffix permits the recovery query string. For local development also allow `http://localhost:5173/api/auth/callback**`.
-- Keep confirmation/recovery email templates compatible with Supabase’s PKCE confirmation URL flow. Links must be opened in the browser that started signup or recovery because the verifier is in an HttpOnly cookie.
+- After deploying the `/confirm-email` page and its API endpoint, open **Authentication > Email Templates > Confirm signup**. Set the subject to **Confirm your email — Seekquel** and use the body from [`supabase-confirm-signup.html`](./supabase-confirm-signup.html). The link is `{{ .SiteURL }}/confirm-email?token_hash={{ .TokenHash }}`. Ensure Site URL is the canonical frontend origin, such as `https://seekqual.vercel.app`.
+- Signup confirmation uses Supabase's one-time email token verification and works in another browser or device. Visiting the page does not consume the token: the user must press **Confirm email address**. Verification happens on the API server, which sets HttpOnly session cookies; no Supabase key is needed in the frontend. Expired links offer a rate-limited confirmation resend and sign-in.
+- For **Reset password**, set the subject to **Reset your password — Seekquel** and use [`supabase-reset-password.html`](./supabase-reset-password.html), preserving `{{ .ConfirmationURL }}`. Recovery and older signup emails still use PKCE; those links must open in the browser that started the request because its verifier is in an HttpOnly cookie. Updating the signup template only affects newly sent emails.
+- To brand the sender, configure custom SMTP in Supabase's authentication email settings. Set the sender name to **Seekquel**, and use a sender address on a domain verified by your email provider. The built-in Supabase sender remains Supabase-branded; editing subjects and templates does not change its sender address.
 
 ## 2. Apply schema migrations
 
@@ -112,7 +115,7 @@ OpenAI requests have a 90-second application timeout, below Vercel’s documente
 
 Use your own beta account and book photos:
 
-1. Signup, receive confirmation email, and follow the link in the same browser.
+1. Signup, receive a new confirmation email, and open its link in another browser. Check that the page asks for confirmation without consuming the token automatically, then confirm and check sign-in. Confirm that reusing the link fails safely and permits resending a confirmation email. Also check the legacy callback in the original browser.
 2. Sign in, save a puzzle, edit the profile, upload an avatar, and sign out.
 3. Request recovery, set a new password, confirm the old password fails, and confirm old app sessions no longer work.
 4. Generate an English puzzle and translated puzzles from Bengali, Indonesian, French, and Spanish pages. Check rejection of a wrong selected language and unsuitable images.

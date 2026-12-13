@@ -300,6 +300,18 @@ test("the real React app supports discovery, registration, saving, settings, and
       document.querySelector(".auth-message").textContent,
       /Check your inbox/,
     );
+    await click(button("Resend confirmation email"));
+    await input("email", "confirm-ui@example.com");
+    globalThis.FormData = dom.window.FormData;
+    try {
+      await settle(() => document.querySelector(".stack-form").dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      ));
+    } finally {
+      globalThis.FormData = nativeFormData;
+    }
+    await waitFor(() => Boolean(document.querySelector(".auth-message")), "New confirmation instructions should appear");
+    assert.deepEqual(auth.confirmationEmails, ["confirm-ui@example.com"]);
     await click(button("Back to sign in"));
     await click(button("Forgot your password?"));
     await input("email", "confirm-ui@example.com");
@@ -358,6 +370,21 @@ test("the real React app supports discovery, registration, saving, settings, and
       document.querySelector('[name="name"]').value,
       "Confirm Reader",
     );
+    await click(button("Sign out"));
+    await navigate("/auth/result?error=link");
+    assert(button("Resend confirmation email"));
+    assert(!document.body.textContent.includes("Request a recovery link"));
+    await navigate("/auth/result?error=link&flow=recovery");
+    assert(button("Request a recovery link"));
+    const tokenHash = auth.issueSignupToken("confirm-ui@example.com");
+    const beforeConfirm = (await db.get("SELECT count(*)::int AS count FROM user_sessions")).count;
+    await navigate(`/confirm-email?token_hash=${tokenHash}`);
+    assert(button("Confirm email address"));
+    assert.equal((await db.get("SELECT count(*)::int AS count FROM user_sessions")).count, beforeConfirm, "Loading the email page must not consume its token");
+    await click(button("Confirm email address"));
+    await waitFor(() => window.location.pathname === "/", "Email confirmation should return to discovery");
+    assert(!window.location.search.includes("token_hash"));
+    assert(!document.querySelector(".guest-account"));
   } finally {
     await act(() => root.unmount());
     globalThis.fetch = originalFetch;
