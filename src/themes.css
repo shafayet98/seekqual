@@ -483,32 +483,3 @@
     height: 35px;
   }
 }
-
-.auth-message {
-  color: var(--green);
-  margin-top: 24px;
-}
-.auth-message p {
-  margin: 13px 0 20px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.8;
-}
-.forgot-password {
-  font-size: 10px;
-  color: var(--green);
-  align-self: flex-end;
-  margin-top: -7px;
-}
-.recovery-page {
-  max-width: 650px;
-}
-.recovery-page h1 {
-  font-size: 42px;
-  line-height: 1.1;
-  margin: 15px 0;
-}
-.recovery-form {
-  padding: 25px;
-  margin-top: 28px;
-}

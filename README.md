@@ -10,7 +10,7 @@ The target setup follows Kindly’s providers:
 - **Railway:** Express API, image processing, and OpenAI requests.
 - **Supabase:** PostgreSQL and email/password authentication.
 
-See **[the deployment runbook](docs/DEPLOYMENT.md)** for project creation, environment variables, migrations, optional local-data import, SMTP, hosted checks, and the release workflow. The GitHub repository is [shafayet98/seekqual](https://github.com/shafayet98/seekqual).
+See **[the deployment runbook](docs/DEPLOYMENT.md)** for project creation, environment variables, migrations, optional local-data import, password authentication, hosted checks, and the release workflow. The GitHub repository is [shafayet98/seekqual](https://github.com/shafayet98/seekqual).
 
 ## Local development
 
@@ -37,7 +37,7 @@ OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4.1-mini
 ```
 
-Use your new Seekquel project’s PostgreSQL **session-pooler** connection string, and add the localhost callback URL in Supabase Auth as described in the deployment runbook. Restart the development servers after changing `.env`.
+Use your new Seekquel project’s PostgreSQL **session-pooler** connection string, and disable **Confirm email** in Supabase Auth as described in the deployment runbook. Restart the development servers after changing `.env`.
 
 ```sh
 npm run db:migrate
@@ -55,13 +55,13 @@ The old SQLite database `data/seekquel.db` is preserved. Nothing imports, delete
 npm run data:import
 ```
 
-This is a read-only preview. Follow the [import instructions](docs/DEPLOYMENT.md#3-decide-whether-to-import-existing-local-data) before explicitly applying an import. Local passwords are incompatible with Supabase Auth and are not copied; imported users need password recovery. No import emails are sent automatically.
+This is a read-only preview. Follow the [import instructions](docs/DEPLOYMENT.md#3-decide-whether-to-import-existing-local-data) before explicitly applying an import. Local passwords are incompatible with Supabase Auth and are not copied; imported users need a trusted administrator-assisted password setup. No import emails are sent automatically.
 
 ## Authentication and privacy
 
-Supabase handles passwords, confirmation emails, recovery, and token refresh. The API verifies identities with Supabase `getUser`; it never trusts the user embedded in a browser cookie. Session and PKCE cookies are HttpOnly, SameSite=Lax, and Secure in production. The browser interacts through `/api`; Supabase credentials and OpenAI secrets remain on the server.
+Supabase handles email/password accounts and token refresh. Disable **Confirm email** in the project so registration signs users in immediately. No email provider is required; email verification and email-based password recovery are not part of the app. The API verifies identities with Supabase `getUser`; it never trusts the user embedded in a browser cookie. Session cookies are HttpOnly, SameSite=Lax, and Secure in production. The browser interacts through `/api`; Supabase credentials and OpenAI secrets remain on the server.
 
-App session IDs are recorded so logout and password changes revoke access at the app layer. Recovery uses the provider’s verified recovery type and a short-lived, one-use grant bound to the user. Arbitrary callback redirect destinations are ignored.
+App session IDs are recorded so logout and password changes revoke access at the app layer. Password changes require the current password. Legacy email callback URLs redirect only to the configured frontend’s password sign-in page.
 
 PostgreSQL tables have row-level security with no direct browser policies. The API’s server-only database connection enforces ownership. Public profile responses omit email addresses, and private puzzles remain creator-only. User deletion through Supabase cascades to profiles and dependent app records.
 
@@ -77,7 +77,7 @@ npm test
 NODE_ENV=production npm run build
 ```
 
-Tests always create isolated in-memory PostgreSQL databases. They never load `.env`, connect to `DATABASE_URL`, call live Supabase/OpenAI, or send emails. Coverage includes migrations, authentication/recovery, ownership, uploads and translation, saved puzzles, concurrent play mutations, server timing, profiles, themes, and React UI interactions.
+Tests always create isolated in-memory PostgreSQL databases. They never load `.env`, connect to `DATABASE_URL`, call live Supabase/OpenAI, or send emails. Coverage includes migrations, password authentication, ownership, uploads and translation, saved puzzles, concurrent play mutations, server timing, profiles, themes, and React UI interactions.
 
 ```sh
 npx playwright install chromium
@@ -87,7 +87,7 @@ npm run test:e2e
 
 Browser tests cover desktop, phone, and small-phone widths. They route intercepted requests to the real API with an isolated database; no local listening port is required. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium installation. Screenshots go to `test-results/`.
 
-The restricted development workspace blocks Chromium launch and live provider connections. Hosted email, cloud PostgreSQL connectivity, proxy behavior, and live AI calls must be verified after credentials and hosting are configured.
+The restricted development workspace blocks Chromium launch and live provider connections. Cloud PostgreSQL connectivity, proxy behavior, and live AI calls must be verified after credentials and hosting are configured.
 
 ## Source map
 

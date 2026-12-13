@@ -38,7 +38,7 @@ if (!args.includes("--apply")) {
     "Read-only preview. Nothing was changed. Add --apply only after configuring a separate Seekquel Supabase project and running db:migrate.",
   );
   console.log(
-    "Imported accounts need password recovery. Local scrypt passwords are not copied; no emails are sent by this command.",
+    "Imported accounts need trusted administrator-assisted password setup. Local scrypt passwords are not copied; no emails are sent by this command.",
   );
 } else {
   if (
@@ -59,7 +59,7 @@ if (!args.includes("--apply")) {
     );
     await importLegacyData(db, client.auth.admin, data);
     console.log(
-      "Import completed. The SQLite source was preserved. Existing PostgreSQL rows were not overwritten. Accounts must use password recovery to choose new passwords.",
+      "Import completed. The SQLite source was preserved. Existing PostgreSQL rows were not overwritten. Accounts need trusted administrator-assisted password setup before sign-in.",
     );
   } catch (error) {
     console.error("Import failed:", error.code || error.name);

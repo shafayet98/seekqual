@@ -10,6 +10,7 @@ import {
   Routes,
   Route,
   NavLink,
+  Navigate,
   Link,
   useNavigate,
   useLocation,
@@ -181,12 +182,9 @@ function Modal({ children, title, onClose, wide = false }) {
 
 function AuthModal() {
   const { authMode, setAuthMode, setUser, notify } = useApp();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const register = authMode === "register";
-  const recovering = authMode === "recovery";
-  const confirming = authMode === "confirmation";
   const close = React.useCallback(() => setAuthMode(null), [setAuthMode]);
   async function submit(e) {
     e.preventDefault();
@@ -194,17 +192,10 @@ function AuthModal() {
     setBusy(true);
     const form = Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const data = await api(
-        `/auth/${confirming ? "resend-confirmation" : recovering ? "forgot-password" : register ? "register" : "login"}`,
-        {
-          method: "POST",
-          body: form,
-        },
-      );
-      if (recovering || confirming || data.requiresEmailConfirmation) {
-        setMessage(data.message);
-        return;
-      }
+      const data = await api(`/auth/${register ? "register" : "login"}`, {
+        method: "POST",
+        body: form,
+      });
       setUser(data.user);
       setAuthMode(null);
       notify(
@@ -220,15 +211,7 @@ function AuthModal() {
   }
   return (
     <Modal
-      title={
-        confirming
-          ? "Confirm your email"
-          : recovering
-            ? "Recover your account"
-            : register
-              ? "Create your account"
-              : "Welcome back"
-      }
+      title={register ? "Create your account" : "Welcome back"}
       onClose={close}
     >
       <div className="dialog-emblem">
@@ -236,135 +219,71 @@ function AuthModal() {
       </div>
       <p className="eyebrow">A SPACE FOR CURIOUS MINDS</p>
       <h2>
-        {confirming
-          ? "One more step to your next chapter."
-          : recovering
-            ? "Find your way back."
-            : register
-              ? "Start your next chapter."
-              : "Back for another chapter?"}
+        {register ? "Start your next chapter." : "Back for another chapter?"}
       </h2>
       <p className="muted">
-        {confirming
-          ? "We’ll send a fresh confirmation link to your email address."
-          : recovering
-            ? "We’ll send you a link to choose a new password. Open it in this browser."
-            : register
-              ? "Save your discoveries, share your puzzles, and make every word count."
-              : "Sign in to your personal little corner of the library."}
+        {register
+          ? "Save your discoveries, share your puzzles, and make every word count."
+          : "Sign in to your personal little corner of the library."}
       </p>
-      {message ? (
-        <div className="auth-message" role="status">
-          <CheckCircle2 size={24} />
-          <p>{message}</p>
-          {register && (
-            <button
-              className="plain-link"
-              onClick={() => {
-                setMessage("");
-                setError("");
-                setAuthMode("confirmation");
-              }}
-            >
-              Resend confirmation email
-            </button>
-          )}
-          <button
-            className="btn btn-paper full-width"
-            onClick={() => {
-              setMessage("");
-              setError("");
-              setAuthMode("login");
-            }}
-          >
-            Back to sign in
-            <ArrowRight size={17} />
-          </button>
-        </div>
-      ) : (
-        <form onSubmit={submit} className="stack-form">
-          {register && (
-            <label>
-              Your name
-              <input
-                className="form-control"
-                name="name"
-                placeholder="What should we call you?"
-                minLength={2}
-                maxLength={50}
-                required
-                autoComplete="name"
-              />
-            </label>
-          )}
+      <form onSubmit={submit} className="stack-form">
+        {register && (
           <label>
-            Email address
+            Your name
             <input
               className="form-control"
-              type="email"
-              name="email"
-              placeholder="you@example.com"
-              maxLength={254}
+              name="name"
+              placeholder="What should we call you?"
+              minLength={2}
+              maxLength={50}
               required
-              autoComplete="email"
+              autoComplete="name"
             />
           </label>
-          {!recovering && !confirming && (
-            <label>
-              Password
-              <input
-                className="form-control"
-                type="password"
-                name="password"
-                placeholder={
-                  register ? "At least 8 characters" : "Your password"
-                }
-                minLength={register ? 8 : 1}
-                maxLength={128}
-                autoComplete={register ? "new-password" : "current-password"}
-                required
-              />
-            </label>
+        )}
+        <label>
+          Email address
+          <input
+            className="form-control"
+            type="email"
+            name="email"
+            placeholder="you@example.com"
+            maxLength={254}
+            required
+            autoComplete="email"
+          />
+        </label>
+        <label>
+          Password
+          <input
+            className="form-control"
+            type="password"
+            name="password"
+            placeholder={register ? "At least 8 characters" : "Your password"}
+            minLength={register ? 8 : 1}
+            maxLength={128}
+            autoComplete={register ? "new-password" : "current-password"}
+            required
+          />
+        </label>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <button className="btn btn-forest full-width" disabled={busy}>
+          {busy ? (
+            <LoaderCircle className="spin" size={18} />
+          ) : (
+            <>
+              {register ? "Create account" : "Sign in"}
+              <ArrowRight size={18} />
+            </>
           )}
-          {!register && !recovering && !confirming && (
-            <button
-              type="button"
-              className="plain-link forgot-password"
-              disabled={busy}
-              onClick={() => {
-                setError("");
-                setAuthMode("recovery");
-              }}
-            >
-              Forgot your password?
-            </button>
-          )}
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <button className="btn btn-forest full-width" disabled={busy}>
-            {busy ? (
-              <LoaderCircle className="spin" size={18} />
-            ) : (
-              <>
-                {confirming
-                  ? "Send confirmation email"
-                  : recovering
-                    ? "Send recovery link"
-                    : register
-                      ? "Create account"
-                      : "Sign in"}
-                <ArrowRight size={18} />
-              </>
-            )}
-          </button>
-        </form>
-      )}
+        </button>
+      </form>
       <p className="auth-switch">
         {register ? "Already part of the story?" : "New around here?"}{" "}
         <button
           onClick={() => {
             setAuthMode(register ? "login" : "register");
             setError("");
-            setMessage("");
           }}
           disabled={busy}
         >
@@ -375,203 +294,21 @@ function AuthModal() {
   );
 }
 
-function AuthResultPage() {
+function SignInPage() {
   const { setAuthMode } = useApp();
-  const { search } = useLocation();
-  const recovering = new URLSearchParams(search).get("flow") === "recovery";
-  return (
-    <div className="page-wrap inner-page">
-      <EmptyState
-        icon={LockKeyhole}
-        title="Let’s try a fresh link."
-        text={
-          recovering
-            ? "This recovery link has expired, was already used, or was opened in another browser. Request a new recovery email and open it in the browser where you started."
-            : "We couldn’t complete your email confirmation. Your email may already be confirmed—try signing in with your password, or request a new confirmation email. Older links must open in the browser where you signed up."
-        }
-        action={
-          <div className="d-flex gap-3 flex-wrap justify-content-center">
-            <button
-              className="btn btn-forest"
-              onClick={() => setAuthMode(recovering ? "recovery" : "confirmation")}
-            >
-              {recovering ? "Request a recovery link" : "Resend confirmation email"}
-              <ArrowRight size={17} />
-            </button>
-            <button className="btn btn-paper" onClick={() => setAuthMode("login")}>
-              Sign in
-            </button>
-          </div>
-        }
-      />
-    </div>
-  );
-}
-
-function ConfirmEmailPage() {
-  const { search } = useLocation();
-  const navigate = useNavigate();
-  const { setUser, setAuthMode, notify } = useApp();
-  const tokenHash = new URLSearchParams(search).get("token_hash");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function confirm() {
-    setBusy(true);
-    setError("");
-    try {
-      const data = await api("/auth/confirm-email", {
-        method: "POST",
-        body: { tokenHash },
-      });
-      setUser(data.user);
-      navigate("/", { replace: true });
-      notify("Your email is confirmed. Welcome to Seekquel!");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <div className="page-wrap inner-page">
       <EmptyState
         icon={BookOpen}
-        title={
-          tokenHash
-            ? "Welcome to your next chapter."
-            : "This confirmation link is incomplete."
-        }
-        text="Confirm your email address to finish setting up your account."
+        title="Sign in to your reading room."
+        text="Use your email address and password to continue."
         action={
-          <div className="auth-message">
-            {error && <ErrorNote>{error}</ErrorNote>}
-            {tokenHash && !error && (
-              <button className="btn btn-forest" disabled={busy} onClick={confirm}>
-                {busy ? (
-                  <LoaderCircle className="spin" size={18} />
-                ) : (
-                  "Confirm email address"
-                )}
-              </button>
-            )}
-            {(!tokenHash || error) && (
-              <button
-                className="btn btn-forest"
-                onClick={() => setAuthMode("confirmation")}
-              >
-                Resend confirmation email
-              </button>
-            )}
-            <button className="plain-link" onClick={() => setAuthMode("login")}>
-              Already confirmed? Sign in
-            </button>
-          </div>
+          <button className="btn btn-forest" onClick={() => setAuthMode("login")}>
+            Sign in
+            <ArrowRight size={17} />
+          </button>
         }
       />
-    </div>
-  );
-}
-
-function ResetPasswordPage() {
-  const { setUser, setAuthMode, notify } = useApp();
-  const navigate = useNavigate();
-  const [valid, setValid] = useState(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    api("/auth/recovery")
-      .then((data) => {
-        if (active) setValid(data.valid);
-      })
-      .catch(() => {
-        if (active) setValid(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  async function submit(e) {
-    e.preventDefault();
-    setError("");
-    const values = Object.fromEntries(new FormData(e.currentTarget));
-    if (values.newPassword !== values.confirmPassword)
-      return setError("Your new passwords don’t match.");
-    setBusy(true);
-    try {
-      const data = await api("/auth/reset-password", {
-        method: "POST",
-        body: { newPassword: values.newPassword },
-      });
-      setUser(data.user);
-      notify("Your password has been updated. Welcome back.");
-      navigate("/settings", { replace: true });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (valid === null) return <Loading text="Checking your recovery link…" />;
-  if (!valid)
-    return (
-      <div className="page-wrap inner-page">
-        <EmptyState
-          icon={LockKeyhole}
-          title="A fresh link is waiting."
-          text="Request a password recovery email, then open its link in this browser."
-          action={
-            <button
-              className="btn btn-forest"
-              onClick={() => setAuthMode("recovery")}
-            >
-              Send a recovery link
-              <ArrowRight size={17} />
-            </button>
-          }
-        />
-      </div>
-    );
-  return (
-    <div className="page-wrap inner-page recovery-page">
-      <p className="eyebrow">YOUR NEXT CHAPTER</p>
-      <h1>Make your space yours again.</h1>
-      <p className="muted">Choose a new password with at least 8 characters.</p>
-      <form className="panel stack-form recovery-form" onSubmit={submit}>
-        <label>
-          New password
-          <input
-            className="form-control"
-            type="password"
-            name="newPassword"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-        </label>
-        <label>
-          Confirm new password
-          <input
-            className="form-control"
-            type="password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            minLength={8}
-            maxLength={128}
-            required
-          />
-        </label>
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <button className="btn btn-forest" disabled={busy}>
-          {busy ? (
-            <LoaderCircle size={17} className="spin" />
-          ) : (
-            <LockKeyhole size={17} />
-          )}
-          Save new password
-        </button>
-      </form>
     </div>
   );
 }
@@ -784,9 +521,10 @@ function Layout() {
             <Route path="/puzzle/:id" element={<PuzzlePage />} />
             <Route path="/profile/:id" element={<ProfilePage />} />
             <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/confirm-email" element={<ConfirmEmailPage />} />
-            <Route path="/auth/result" element={<AuthResultPage />} />
+            <Route path="/login" element={<SignInPage />} />
+            <Route path="/reset-password" element={<Navigate to="/login" replace />} />
+            <Route path="/confirm-email" element={<Navigate to="/login" replace />} />
+            <Route path="/auth/result" element={<Navigate to="/login" replace />} />
             <Route
               path="*"
               element={

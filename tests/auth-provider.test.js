@@ -100,15 +100,15 @@ test("an unconfigured provider permits guest browsing and refuses account operat
   );
 });
 
-test("email token verification works through the real SDK without a signup browser cookie", async () => {
+test("password signup returns a verified identity and secure cookies immediately", async () => {
   let calls = 0;
   globalThis.fetch = async (url, options) => {
-    assert.equal(String(url), "https://example.supabase.co/auth/v1/verify");
-    assert.equal(options.method, "POST");
+    assert.equal(String(url), "https://example.supabase.co/auth/v1/signup");
     const body = JSON.parse(options.body);
-    assert.equal(body.token_hash, "email-token-hash");
-    assert.equal(body.type, "email");
-    assert.equal(body.code_verifier, undefined);
+    assert.equal(body.email, user.email);
+    assert.equal(body.password, "registration-password");
+    assert.deepEqual(body.data, { name: "Verified Reader" });
+    assert(!String(url).includes("redirect_to"));
     calls++;
     return new Response(JSON.stringify({ ...session, user }), {
       status: 200,
@@ -122,30 +122,47 @@ test("email token verification works through the real SDK without a signup brows
     siteUrl: "https://seekquel.test",
   });
   const savedCookies = [];
-  const identity = await auth.verifySignup(
+  const result = await auth.signUp(
     { cookies: {} },
     { cookie: (...args) => savedCookies.push(args), clearCookie() {} },
-    "email-token-hash",
+    { name: "Verified Reader", email: user.email, password: "registration-password" },
   );
-  assert.equal(identity.user.id, userId);
-  assert.equal(identity.sessionId, sessionId);
+  assert.equal(result.identity.user.id, userId);
+  assert.equal(result.identity.sessionId, sessionId);
   assert.equal(calls, 1);
   assert(savedCookies.length > 0);
   assert(savedCookies.every(([, , options]) => options.httpOnly && options.secure));
+  assert(!("requiresEmailConfirmation" in result));
 });
 
-test("rejected email tokens never create an identity or session cookie", async () => {
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    code: "otp_expired", message: "Token has expired or is invalid",
-  }), { status: 403, headers: { "Content-Type": "application/json" } });
+test("signup without a session fails instead of showing a confirmation-email success", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify(user), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
   const auth = createSupabaseAuth({
     supabaseUrl: "https://example.supabase.co",
     supabaseKey: "test-publishable-key",
     siteUrl: "https://seekquel.test",
   });
   const savedCookies = [];
-  await assert.rejects(auth.verifySignup(
-    { cookies: {} }, { cookie: (...args) => savedCookies.push(args), clearCookie() {} }, "expired-token",
-  ), /expired/);
-  assert.equal(savedCookies.length, 0);
+  const messages = [];
+  const originalError = console.error;
+  console.error = (message) => messages.push(message);
+  try {
+    await assert.rejects(auth.signUp(
+      { cookies: {} },
+      { cookie: (...args) => savedCookies.push(args), clearCookie() {} },
+      { name: "Verified Reader", email: user.email, password: "registration-password" },
+    ), (error) => error.status === 503 && /Registration is unavailable/.test(error.message));
+  } finally {
+    console.error = originalError;
+  }
+  // The SDK may write PKCE verifier cookies before receiving the signup result;
+  // those must never be mistaken for an authenticated session.
+  assert(!savedCookies.some(([name, value]) =>
+    /^sb-example-auth-token(?:\.\d+)?$/.test(name) && value,
+  ));
+  assert.match(messages.join(" "), /Disable Confirm email/);
+  assert(!messages.join(" ").includes(user.email));
 });

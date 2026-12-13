@@ -34,12 +34,11 @@ function failure(error, fallback) {
     invalid_credentials:
       "The email or password doesn’t match. Please try again.",
     email_not_confirmed:
-      "Confirm your email before signing in. Check your inbox for the confirmation link.",
+      "Your account is not ready to sign in. Please contact the site owner.",
     user_already_exists:
       "An account with this email already exists. Try signing in.",
     weak_password: "Choose a stronger password of at least 8 characters.",
     same_password: "Choose a different password from your current one.",
-    otp_expired: "This email link has expired. Please request a new one.",
   };
   throw new AppError(
     messages[error.code] ||
@@ -155,35 +154,19 @@ export function createSupabaseAuth(config) {
         password,
         options: {
           data: { name },
-          emailRedirectTo: `${config.siteUrl}/api/auth/callback`,
         },
       });
       failure(error, "Your account could not be created. Please try again.");
-      return data.session
-        ? { identity: identity(data) }
-        : { requiresEmailConfirmation: true };
-    },
-    async resendSignup(req, res, email) {
-      const { error } = await client(req, res).auth.resend({
-        type: "signup",
-        email,
-        options: { emailRedirectTo: `${config.siteUrl}/api/auth/callback` },
-      });
-      failure(
-        error,
-        "The confirmation email could not be sent. Please try again later.",
-      );
-    },
-    async verifySignup(req, res, tokenHash) {
-      const { data, error } = await client(req, res).auth.verifyOtp({
-        token_hash: tokenHash,
-        type: "email",
-      });
-      failure(
-        error,
-        "This confirmation link has expired or was already used. Request a new confirmation email.",
-      );
-      return identity(data);
+      if (!data.session) {
+        console.error(
+          "Supabase signup returned no session. Disable Confirm email in Authentication > Sign In / Providers for Seekquel's password-only signup.",
+        );
+        throw new AppError(
+          "Registration is unavailable right now. Please contact the site owner.",
+          503,
+        );
+      }
+      return { identity: identity(data) };
     },
     signIn,
     async signOut(req, res) {
@@ -205,35 +188,6 @@ export function createSupabaseAuth(config) {
     async changePassword(req, res, { email, currentPassword, newPassword }) {
       await signIn(req, res, email, currentPassword);
       return renewAfterPassword(req, res, email, newPassword);
-    },
-    async sendRecovery(req, res, email) {
-      const { error } = await client(req, res).auth.resetPasswordForEmail(
-        email,
-        {
-          redirectTo: `${config.siteUrl}/api/auth/callback?next=/reset-password`,
-        },
-      );
-      failure(
-        error,
-        "The recovery email could not be sent. Please try again later.",
-      );
-    },
-    async exchange(req, res, code) {
-      const { data, error } = await client(
-        req,
-        res,
-      ).auth.exchangeCodeForSession(code);
-      failure(
-        error,
-        "This email link has expired or was opened in another browser. Please request a new one.",
-      );
-      return {
-        identity: identity(data),
-        recovery: data.redirectType === "recovery",
-      };
-    },
-    resetPassword(req, res, email, password) {
-      return renewAfterPassword(req, res, email, password);
     },
   };
 }

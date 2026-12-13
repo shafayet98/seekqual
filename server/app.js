@@ -64,15 +64,6 @@ export function createApp({ db, auth, config }) {
         "You’ve reached the hourly page-reading limit. Please try again later.",
     },
   });
-  const emailLimit = rateLimit({
-    windowMs: 15 * 60000,
-    limit: 5,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: {
-      error: "Too many email requests. Please try again in 15 minutes.",
-    },
-  });
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 8 },
@@ -223,43 +214,9 @@ export function createApp({ db, auth, config }) {
         email: email.trim().toLowerCase(),
         password,
       });
-      if (result.requiresEmailConfirmation)
-        return res.status(201).json({
-          requiresEmailConfirmation: true,
-          message: "Check your inbox to confirm your email, then sign in.",
-        });
       const user = await identify(result.identity);
-      res.status(201).json({ user: publicUser(user, true) });
-    }),
-  );
-  app.post(
-    "/api/auth/resend-confirmation",
-    emailLimit,
-    route(async (req, res) => {
-      if (!validEmail(req.body.email))
-        throw new AppError("Please enter a valid email address.");
-      await auth.resendSignup(req, res, req.body.email.trim().toLowerCase());
-      res.json({
-        message:
-          "If your email is awaiting confirmation, a new confirmation link is on its way. Open the newest email to continue.",
-      });
-    }),
-  );
-  app.post(
-    "/api/auth/confirm-email",
-    authLimit,
-    route(async (req, res) => {
-      const { tokenHash } = req.body;
-      if (typeof tokenHash !== "string" || !tokenHash || tokenHash.length > 2048)
-        throw new AppError(
-          "This confirmation link is incomplete. Request a new confirmation email.",
-        );
-      const identity = await auth.verifySignup(req, res, tokenHash);
-      const user = await identify(identity);
       if (!user) throw new AppError("This session is no longer valid.", 401);
-      // Confirming email never grants permission to reset a password.
-      res.clearCookie("seekquel_recovery", cookieOptions);
-      res.json({ user: publicUser(user, true) });
+      res.status(201).json({ user: publicUser(user, true) });
     }),
   );
   app.post(
@@ -301,103 +258,9 @@ export function createApp({ db, auth, config }) {
       res.json({ ok: true });
     }),
   );
-  app.post(
-    "/api/auth/forgot-password",
-    authLimit,
-    route(async (req, res) => {
-      if (!validEmail(req.body.email))
-        throw new AppError("Please enter a valid email address.");
-      await auth.sendRecovery(req, res, req.body.email.trim().toLowerCase());
-      res.json({
-        message:
-          "If an account exists for that email, a recovery link is on its way. Open it in this browser.",
-      });
-    }),
-  );
-  app.get(
-    "/api/auth/callback",
-    route(async (req, res) => {
-      try {
-        if (typeof req.query.code !== "string" || req.query.code.length > 2048)
-          throw new AppError("Invalid email link.");
-        const result = await auth.exchange(req, res, req.query.code);
-        const profile = await identify(result.identity);
-        if (!profile) throw new AppError("This session is no longer valid.");
-        if (result.recovery) {
-          const token = randomBytes(32).toString("hex");
-          await db.run("DELETE FROM password_recoveries WHERE expires_at<?", [
-            Date.now(),
-          ]);
-          await db.run(
-            "INSERT INTO password_recoveries(token_hash,user_id,expires_at) VALUES (?,?,?)",
-            [digest(token), profile.id, Date.now() + 15 * 60000],
-          );
-          res.cookie("seekquel_recovery", token, {
-            ...cookieOptions,
-            maxAge: 15 * 60000,
-          });
-        }
-        res.redirect(
-          `${config.siteUrl}${result.recovery ? "/reset-password" : "/?confirmed=1"}`,
-        );
-      } catch (error) {
-        if (!(error instanceof AppError)) throw error;
-        const recovery = req.query.next === "/reset-password";
-        res.redirect(
-          `${config.siteUrl}/auth/result?error=link${recovery ? "&flow=recovery" : ""}`,
-        );
-      }
-    }),
-  );
-  app.get(
-    "/api/auth/recovery",
-    requireUser,
-    route(async (req, res) => {
-      const token = req.cookies.seekquel_recovery;
-      const grant =
-        token &&
-        (await db.get(
-          "SELECT user_id FROM password_recoveries WHERE token_hash=? AND user_id=? AND expires_at>?",
-          [digest(token), req.user.id, Date.now()],
-        ));
-      res.json({ valid: Boolean(grant) });
-    }),
-  );
-  app.post(
-    "/api/auth/reset-password",
-    requireUser,
-    authLimit,
-    route(async (req, res) => {
-      if (!validPassword(req.body.newPassword))
-        throw new AppError("Use a password between 8 and 128 characters.");
-      const token = req.cookies.seekquel_recovery;
-      const grant =
-        token &&
-        (await db.get(
-          "DELETE FROM password_recoveries WHERE token_hash=? AND user_id=? AND expires_at>? RETURNING *",
-          [digest(token), req.user.id, Date.now()],
-        ));
-      if (!grant)
-        throw new AppError(
-          "This recovery link has expired or was already used. Request a new one.",
-          403,
-        );
-      try {
-        const identity = await auth.resetPassword(
-          req,
-          res,
-          req.user.email,
-          req.body.newPassword,
-        );
-        await passwordChanged(req, res, identity);
-      } catch (error) {
-        await db.run(
-          "INSERT INTO password_recoveries(token_hash,user_id,expires_at) VALUES (?,?,?) ON CONFLICT DO NOTHING",
-          [grant.token_hash, grant.user_id, grant.expires_at],
-        );
-        throw error;
-      }
-    }),
+  // Old email links lead to password sign-in without consuming their tokens.
+  app.get("/api/auth/callback", (req, res) =>
+    res.redirect(`${config.siteUrl}/login`),
   );
   app.patch(
     "/api/profile",

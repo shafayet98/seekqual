@@ -274,117 +274,51 @@ test("the real React app supports discovery, registration, saving, settings, and
     assert.equal(document.documentElement.dataset.theme, "light");
     assert.equal(window.localStorage.getItem("seekquel-theme"), "light");
     await click(button("Sign out"));
-    auth.confirmation = true;
     await click(document.querySelector(".guest-account .btn"));
-    await input("name", "Confirm Reader");
-    await input("email", "confirm-ui@example.com");
-    await input("password", "confirm-password");
-    globalThis.FormData = dom.window.FormData;
-    try {
-      await settle(() =>
-        document
-          .querySelector(".stack-form")
-          .dispatchEvent(
-            new Event("submit", { bubbles: true, cancelable: true }),
-          ),
-      );
-    } finally {
-      globalThis.FormData = nativeFormData;
-      auth.confirmation = false;
+    await input("name", "Password Reader");
+    await input("email", "password-ui@example.com");
+    await input("password", "first-password");
+    async function submitForm(form) {
+      globalThis.FormData = dom.window.FormData;
+      try {
+        await settle(() => form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ));
+      } finally {
+        globalThis.FormData = nativeFormData;
+      }
     }
-    await waitFor(
-      () => Boolean(document.querySelector(".auth-message")),
-      "Confirmation instructions should appear without signing in",
-    );
-    assert.match(
-      document.querySelector(".auth-message").textContent,
-      /Check your inbox/,
-    );
-    await click(button("Resend confirmation email"));
-    await input("email", "confirm-ui@example.com");
-    globalThis.FormData = dom.window.FormData;
-    try {
-      await settle(() => document.querySelector(".stack-form").dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true }),
-      ));
-    } finally {
-      globalThis.FormData = nativeFormData;
-    }
-    await waitFor(() => Boolean(document.querySelector(".auth-message")), "New confirmation instructions should appear");
-    assert.deepEqual(auth.confirmationEmails, ["confirm-ui@example.com"]);
-    await click(button("Back to sign in"));
-    await click(button("Forgot your password?"));
-    await input("email", "confirm-ui@example.com");
-    globalThis.FormData = dom.window.FormData;
-    try {
-      await settle(() =>
-        document
-          .querySelector(".stack-form")
-          .dispatchEvent(
-            new Event("submit", { bubbles: true, cancelable: true }),
-          ),
-      );
-    } finally {
-      globalThis.FormData = nativeFormData;
-    }
-    await waitFor(
-      () => Boolean(document.querySelector(".auth-message")),
-      "Recovery instructions should appear",
-    );
-    assert.match(
-      document.querySelector(".auth-message").textContent,
-      /recovery link/,
-    );
-    await click(button("Close dialog"));
-    const code = auth.issueCode("confirm-ui@example.com", true);
-    const callback = await request(
-      app,
-      "GET",
-      `/api/auth/callback?code=${code}`,
-    );
-    cookie = cookieFrom(callback);
-    await navigate("/reset-password");
-    await waitFor(
-      () => Boolean(document.querySelector(".recovery-form")),
-      "A verified recovery code should open the reset form",
-    );
-    await input("newPassword", "new-confirm-password");
-    await input("confirmPassword", "new-confirm-password");
-    globalThis.FormData = dom.window.FormData;
-    try {
-      await settle(() =>
-        document
-          .querySelector(".recovery-form")
-          .dispatchEvent(
-            new Event("submit", { bubbles: true, cancelable: true }),
-          ),
-      );
-    } finally {
-      globalThis.FormData = nativeFormData;
-    }
-    await waitFor(
-      () => Boolean(document.querySelector(".settings-panel")),
-      "Password recovery should return to account settings",
-    );
-    assert.equal(
-      document.querySelector('[name="name"]').value,
-      "Confirm Reader",
-    );
-    await click(button("Sign out"));
-    await navigate("/auth/result?error=link");
-    assert(button("Resend confirmation email"));
-    assert(!document.body.textContent.includes("Request a recovery link"));
-    await navigate("/auth/result?error=link&flow=recovery");
-    assert(button("Request a recovery link"));
-    const tokenHash = auth.issueSignupToken("confirm-ui@example.com");
-    const beforeConfirm = (await db.get("SELECT count(*)::int AS count FROM user_sessions")).count;
-    await navigate(`/confirm-email?token_hash=${tokenHash}`);
-    assert(button("Confirm email address"));
-    assert.equal((await db.get("SELECT count(*)::int AS count FROM user_sessions")).count, beforeConfirm, "Loading the email page must not consume its token");
-    await click(button("Confirm email address"));
-    await waitFor(() => window.location.pathname === "/", "Email confirmation should return to discovery");
-    assert(!window.location.search.includes("token_hash"));
+    await submitForm(document.querySelector(".stack-form"));
+    await waitFor(() => !document.querySelector('[role="dialog"]'), "Registration should sign in immediately");
     assert(!document.querySelector(".guest-account"));
+    assert(!document.body.textContent.includes("Check your inbox"));
+    await navigate("/settings");
+    assert.equal(document.querySelector('[name="name"]').value, "Password Reader");
+    await input("currentPassword", "first-password");
+    await input("newPassword", "changed-ui-password");
+    await input("confirmPassword", "changed-ui-password");
+    await submitForm(document.querySelector('[name="currentPassword"]').closest("form"));
+    await waitFor(() => document.querySelector('[name="currentPassword"]').value === "", "Password change should complete");
+    await click(button("Sign out"));
+    await click(button("Sign in"));
+    assert(!document.body.textContent.includes("Forgot your password?"));
+    await input("email", "password-ui@example.com");
+    await input("password", "changed-ui-password");
+    await submitForm(document.querySelector(".stack-form"));
+    await waitFor(() => !document.querySelector('[role="dialog"]'), "Password login should close the dialog");
+    assert(!document.querySelector(".guest-account"));
+    await click(button("Sign out"));
+    for (const path of ["/auth/result?error=link", "/confirm-email?token_hash=old-token", "/reset-password?token=old-token"]) {
+      await navigate(path);
+      await waitFor(() => window.location.pathname === "/login", "Old email pages should lead to password login");
+      assert.equal(window.location.search, "");
+      assert(!document.querySelector(".recovery-form"));
+      assert(!document.body.textContent.includes("Resend confirmation email"));
+      await click(button("Sign in"));
+      assert(document.querySelector('input[name="password"]'));
+      await click(button("Close dialog"));
+    }
+
   } finally {
     await act(() => root.unmount());
     globalThis.fetch = originalFetch;

@@ -2,37 +2,13 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { AppError } from "../server/ai.js";
 
 // Explicit test dependency injection. This provider is never imported by server/index.js.
-export function createFakeAuth({ confirmation = false } = {}) {
+export function createFakeAuth() {
   const users = new Map(),
-    sessions = new Map(),
-    codes = new Map(),
-    signupTokens = new Map();
+    sessions = new Map();
   const auth = {
     configured: true,
-    confirmation,
-    recoveryEmails: [],
-    confirmationEmails: [],
     users,
     sessions,
-    issueCode(email, recovery = false) {
-      const code = randomBytes(20).toString("hex");
-      codes.set(code, { user: users.get(email), recovery });
-      return code;
-    },
-    issueSignupToken(email) {
-      const token = randomBytes(32).toString("hex");
-      signupTokens.set(token, users.get(email));
-      return token;
-    },
-    async verifySignup(req, res, tokenHash) {
-      const user = signupTokens.get(tokenHash);
-      signupTokens.delete(tokenHash);
-      if (!user) throw new AppError("This confirmation link has expired or was already used.");
-      return signInAs(user, res);
-    },
-    async resendSignup(req, res, email) {
-      auth.confirmationEmails.push(email);
-    },
     async resolve(req) {
       return sessions.get(req.cookies.seekquel_session) || null;
     },
@@ -50,9 +26,7 @@ export function createFakeAuth({ confirmation = false } = {}) {
         password,
       };
       users.set(email, user);
-      return auth.confirmation
-        ? { requiresEmailConfirmation: true }
-        : { identity: signInAs(user, res) };
+      return { identity: signInAs(user, res) };
     },
     async signIn(req, res, email, password) {
       const user = users.get(email);
@@ -83,18 +57,6 @@ export function createFakeAuth({ confirmation = false } = {}) {
       if (user?.password !== currentPassword)
         throw new AppError("Your current password doesn’t match.", 401);
       return reset(user, newPassword, res);
-    },
-    async sendRecovery(req, res, email) {
-      auth.recoveryEmails.push(email);
-    },
-    async exchange(req, res, code) {
-      const data = codes.get(code);
-      codes.delete(code);
-      if (!data?.user) throw new AppError("Invalid email link.", 400);
-      return { identity: signInAs(data.user, res), recovery: data.recovery };
-    },
-    async resetPassword(req, res, email, password) {
-      return reset(users.get(email), password, res);
     },
   };
   function signInAs(user, res) {

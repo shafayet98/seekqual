@@ -1,186 +1,69 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { app, db, auth } from "./harness.js";
+import { app, db } from "./harness.js";
 import { request, cookieFrom } from "./request.js";
 
 test.after(() => db.close());
 const credentials = {
-  name: "Recovery Reader",
-  email: "recovery@example.com",
+  name: "Password Reader",
+  email: "reader@example.com",
   password: "first-password",
 };
 let cookie, userId;
-test("confirmation-required signup explains the next step without signing in", async () => {
-  auth.confirmation = true;
-  const result = await request(app, "POST", "/api/auth/register", {
-    body: { ...credentials, email: "confirmation@example.com" },
-  });
-  auth.confirmation = false;
+test("registration signs in immediately and creates the profile without an email step", async () => {
+  const result = await request(app, "POST", "/api/auth/register", { body: credentials });
   assert.equal(result.status, 201);
-  assert.equal(result.json.requiresEmailConfirmation, true);
-  assert(!result.json.user);
-  assert(!cookieFrom(result));
-  assert.equal((await request(app, "GET", "/api/auth/me")).json.user, null);
+  assert.equal(result.json.user.email, credentials.email);
+  assert.equal(result.json.user.name, credentials.name);
+  assert(!("requiresEmailConfirmation" in result.json));
+  cookie = cookieFrom(result);
+  userId = result.json.user.id;
+  assert(cookie);
+  assert.equal((await request(app, "GET", "/api/auth/me", { cookie })).json.user.id, userId);
 });
-test("signup confirmation works without the original cookies, is single use, and cannot reset passwords", async () => {
-  const tokenHash = auth.issueSignupToken("confirmation@example.com");
-  const preview = await request(app, "GET", `/api/auth/confirm-email?tokenHash=${tokenHash}`);
-  assert.equal(preview.status, 404);
-  const confirmed = await request(app, "POST", "/api/auth/confirm-email", {
-    body: { tokenHash, type: "recovery", next: "/reset-password" },
+test("password login works and duplicate registration preserves the existing account", async () => {
+  const duplicate = await request(app, "POST", "/api/auth/register", { body: credentials });
+  assert.equal(duplicate.status, 409);
+  const wrong = await request(app, "POST", "/api/auth/login", {
+    body: { email: credentials.email, password: "wrong-password" },
   });
-  assert.equal(confirmed.status, 200);
-  assert.equal(confirmed.json.user.email, "confirmation@example.com");
-  const cookie = cookieFrom(confirmed);
-  assert.equal((await request(app, "GET", "/api/auth/me", { cookie })).json.user.id, confirmed.json.user.id);
-  assert.equal((await request(app, "GET", "/api/auth/recovery", { cookie })).json.valid, false);
-  assert.equal((await request(app, "POST", "/api/auth/reset-password", {
-    cookie, body: { newPassword: "cannot-reset-from-confirmation" },
-  })).status, 403);
-  const replay = await request(app, "POST", "/api/auth/confirm-email", { body: { tokenHash } });
-  assert.equal(replay.status, 400);
-  assert(!cookieFrom(replay));
-  assert.equal((await request(app, "POST", "/api/auth/confirm-email", { body: {} })).status, 400);
+  assert.equal(wrong.status, 401);
+  assert(!cookieFrom(wrong));
+  const login = await request(app, "POST", "/api/auth/login", { body: credentials });
+  assert.equal(login.status, 200);
+  assert.equal(login.json.user.id, userId);
 });
-test("confirmation email requests do not reveal whether an account exists", async () => {
-  const known = await request(app, "POST", "/api/auth/resend-confirmation", {
-    body: { email: "confirmation@example.com" },
-  });
-  const unknown = await request(app, "POST", "/api/auth/resend-confirmation", {
-    body: { email: "unknown@example.com" },
-  });
-  assert.equal(known.status, 200);
-  assert.deepEqual(known.json, unknown.json);
-  assert.deepEqual(auth.confirmationEmails, ["confirmation@example.com", "unknown@example.com"]);
+test("email endpoints are unavailable and old callbacks lead only to password sign-in", async () => {
+  for (const path of ["resend-confirmation", "confirm-email", "forgot-password", "reset-password"]) {
+    const response = await request(app, "POST", `/api/auth/${path}`, {
+      cookie, body: { email: credentials.email, tokenHash: "old-token", newPassword: "cannot-reset-password" },
+    });
+    assert.equal(response.status, 404, path);
+    assert(!cookieFrom(response));
+  }
+  assert.equal((await request(app, "GET", "/api/auth/recovery", { cookie })).status, 404);
+  const legacy = await request(app, "GET", "/api/auth/callback?code=old&next=https://untrusted.test");
+  assert.equal(legacy.status, 302);
+  assert.equal(legacy.headers.location, "http://seekquel.test/login");
+  assert(!cookieFrom(legacy));
 });
-test("recovery emails do not reveal whether the account exists", async () => {
-  const signup = await request(app, "POST", "/api/auth/register", {
-    body: credentials,
+test("changing a password requires the current password and revokes older sessions", async () => {
+  const failed = await request(app, "POST", "/api/profile/password", {
+    cookie, body: { currentPassword: "wrong-password", newPassword: "a-new-password" },
   });
-  cookie = cookieFrom(signup);
-  userId = signup.json.user.id;
-  const a = await request(app, "POST", "/api/auth/forgot-password", {
-    body: { email: credentials.email },
+  assert.equal(failed.status, 401);
+  assert.equal((await request(app, "POST", "/api/profile/password", {
+    body: { currentPassword: credentials.password, newPassword: "a-new-password" },
+  })).status, 401);
+  const changed = await request(app, "POST", "/api/profile/password", {
+    cookie, body: { currentPassword: credentials.password, newPassword: "a-new-password" },
   });
-  const b = await request(app, "POST", "/api/auth/forgot-password", {
-    body: { email: "unknown@example.com" },
-  });
-  assert.equal(a.status, 200);
-  assert.deepEqual(a.json, b.json);
-  assert.deepEqual(auth.recoveryEmails, [
-    credentials.email,
-    "unknown@example.com",
-  ]);
-});
-test("normal confirmation codes cannot create password-recovery privileges", async () => {
-  const code = auth.issueCode(credentials.email, false);
-  const callback = await request(
-    app,
-    "GET",
-    `/api/auth/callback?code=${code}&next=/reset-password`,
-  );
-  assert.equal(callback.status, 302);
-  assert.equal(callback.headers.location, "http://seekquel.test/?confirmed=1");
-  const loggedIn = cookieFrom(callback);
-  assert.equal(
-    (await request(app, "GET", "/api/auth/recovery", { cookie: loggedIn })).json
-      .valid,
-    false,
-  );
-  assert.equal(
-    (
-      await request(app, "POST", "/api/auth/reset-password", {
-        cookie: loggedIn,
-        body: { newPassword: "unauthorized-reset" },
-      })
-    ).status,
-    403,
-  );
-});
-test("recovery grants are bound to the user, expire, and can only be used once", async () => {
-  const code = auth.issueCode(credentials.email, true);
-  const callback = await request(
-    app,
-    "GET",
-    `/api/auth/callback?code=${code}&next=https://untrusted.test`,
-  );
-  assert.equal(
-    callback.headers.location,
-    "http://seekquel.test/reset-password",
-  );
-  const recoveryCookie = cookieFrom(callback);
-  assert.match(recoveryCookie, /seekquel_recovery=/);
-  assert.equal(
-    (
-      await request(app, "GET", "/api/auth/recovery", {
-        cookie: recoveryCookie,
-      })
-    ).json.valid,
-    true,
-  );
-  const other = await request(app, "POST", "/api/auth/register", {
-    body: { ...credentials, email: "other-recovery@example.com" },
-  });
-  const grantCookie = recoveryCookie
-    .split("; ")
-    .find((c) => c.startsWith("seekquel_recovery="));
-  assert.equal(
-    (
-      await request(app, "POST", "/api/auth/reset-password", {
-        cookie: `${cookieFrom(other)}; ${grantCookie}`,
-        body: { newPassword: "cannot-reset-others" },
-      })
-    ).status,
-    403,
-  );
-  const result = await request(app, "POST", "/api/auth/reset-password", {
-    cookie: recoveryCookie,
-    body: { newPassword: "a-new-password" },
-  });
-  assert.equal(result.status, 200);
-  assert.equal(result.json.user.id, userId);
-  const currentCookie = cookieFrom(result);
-  assert.equal(
-    (await request(app, "GET", "/api/auth/me", { cookie })).json.user,
-    null,
-  );
-  assert.equal(
-    (
-      await request(app, "POST", "/api/auth/reset-password", {
-        cookie: `${currentCookie}; ${grantCookie}`,
-        body: { newPassword: "used-twice-password" },
-      })
-    ).status,
-    403,
-  );
-  const expiredCode = auth.issueCode(credentials.email, true);
-  const expired = await request(
-    app,
-    "GET",
-    `/api/auth/callback?code=${expiredCode}`,
-  );
-  await db.run("UPDATE password_recoveries SET expires_at=0");
-  assert.equal(
-    (
-      await request(app, "GET", "/api/auth/recovery", {
-        cookie: cookieFrom(expired),
-      })
-    ).json.valid,
-    false,
-  );
-});
-test("invalid callback codes redirect only to the configured frontend", async () => {
-  const result = await request(
-    app,
-    "GET",
-    "/api/auth/callback?code=invalid&next=https://untrusted.test",
-  );
-  assert.equal(
-    result.headers.location,
-    "http://seekquel.test/auth/result?error=link",
-  );
-  const recovery = await request(app, "GET", "/api/auth/callback?code=invalid&next=/reset-password");
-  assert.equal(recovery.headers.location, "http://seekquel.test/auth/result?error=link&flow=recovery");
+  assert.equal(changed.status, 200);
+  assert.equal(changed.json.user.id, userId);
+  const freshCookie = cookieFrom(changed);
+  assert.equal((await request(app, "GET", "/api/auth/me", { cookie })).json.user, null);
+  assert.equal((await request(app, "GET", "/api/auth/me", { cookie: freshCookie })).json.user.id, userId);
+  assert.equal((await request(app, "POST", "/api/auth/login", { body: credentials })).status, 401);
 });
 test("concurrent starts reuse one attempt, and concurrent word discoveries are both saved", async () => {
   const login = await request(app, "POST", "/api/auth/login", {

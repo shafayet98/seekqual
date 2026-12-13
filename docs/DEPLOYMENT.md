@@ -20,14 +20,13 @@ Get the project URL, publishable key, and **session-pooler PostgreSQL URL (port 
 
 In Authentication:
 
-- Enable email/password and email confirmation.
-- Configure custom SMTP before public signup/recovery tests; the built-in email sender is for limited development use.
-- Set **Site URL** to the canonical Vercel/frontend origin.
-- Allow `https://YOUR-WEB-DOMAIN/api/auth/callback**` as a redirect URL. The suffix permits the recovery query string. For local development also allow `http://localhost:5173/api/auth/callback**`.
-- After deploying the `/confirm-email` page and its API endpoint, open **Authentication > Email Templates > Confirm signup**. Set the subject to **Confirm your email — Seekquel** and use the body from [`supabase-confirm-signup.html`](./supabase-confirm-signup.html). The link is `{{ .SiteURL }}/confirm-email?token_hash={{ .TokenHash }}`. Ensure Site URL is the canonical frontend origin, such as `https://seekqual.vercel.app`.
-- Signup confirmation uses Supabase's one-time email token verification and works in another browser or device. Visiting the page does not consume the token: the user must press **Confirm email address**. Verification happens on the API server, which sets HttpOnly session cookies; no Supabase key is needed in the frontend. Expired links offer a rate-limited confirmation resend and sign-in.
-- For **Reset password**, set the subject to **Reset your password — Seekquel** and use [`supabase-reset-password.html`](./supabase-reset-password.html), preserving `{{ .ConfirmationURL }}`. Recovery and older signup emails still use PKCE; those links must open in the browser that started the request because its verifier is in an HttpOnly cookie. Updating the signup template only affects newly sent emails.
-- To brand the sender, configure custom SMTP in Supabase's authentication email settings. Set the sender name to **Seekquel**, and use a sender address on a domain verified by your email provider. The built-in Supabase sender remains Supabase-branded; editing subjects and templates does not change its sender address.
+- Open **Authentication > Sign In / Providers**, keep email/password sign-in and user signups enabled, and turn **Confirm email** **off**. Depending on the dashboard layout, this setting appears in User Signups or the Email provider's configuration. Save before testing registration.
+- Registration returns an authenticated session immediately. If Supabase still requires confirmation and returns no session, the API reports registration unavailable and logs the configuration instruction instead of telling users to check email.
+- Set **Site URL** to the canonical frontend origin: `https://seekqual.vercel.app` for the current deployment. For local development the API's `SITE_URL` remains `http://localhost:5173`.
+- No custom SMTP, email provider, email template changes, OTP codes, confirmation callback allow-list, or email recovery setup is required. Email addresses are accepted without proof of ownership.
+- Users can change their password in Settings by entering their current password. There is no email-based forgotten-password recovery. Account owners who lose their passwords need administrator assistance; do not provide password resets based solely on knowing an email address.
+- Older confirmation and recovery URLs lead to password sign-in. Previously created accounts remain intact. If an earlier test account is still marked unconfirmed and sign-in is blocked, a project administrator may need to confirm that account once in Supabase using a trusted administrative workflow.
+- Historical migration files remain unchanged. The unused password-recovery table is retained so existing deployments keep their migration checksums and data.
 
 ## 2. Apply schema migrations
 
@@ -61,7 +60,7 @@ npm run data:import -- --apply
 
 The importer reads the source database in read-only mode, preserves account and puzzle IDs, and copies profiles, avatars, puzzles, saves, vocabulary, and play history. Existing PostgreSQL rows are not overwritten. Auth identities are created before the database transaction, so an interrupted import can leave identities without app profiles; a retry recognizes matching identities and completes the data import. Conflicting identities cause a failure rather than silently reassigning ownership.
 
-**Local scrypt passwords cannot be copied into Supabase Auth.** Imported users receive a random unknown password and must use password recovery to set a new one. The importer does not send emails. Existing local sessions are not transferred.
+**Local scrypt passwords cannot be copied into Supabase Auth.** Imported users receive a random unknown password. Since this app has no email recovery, arrange a trusted administrator-assisted password setup before importing accounts that need to sign in. The importer neither sets known passwords nor sends emails. Existing local sessions are not transferred.
 
 Finally add the sample library:
 
@@ -105,7 +104,7 @@ Review and commit the updated `vercel.json`. This command only edits a local con
 
 Import the repository as a Vite project. The configuration installs dev dependencies for the build, runs `npm run build`, and publishes `dist`. The project uses Node 22. Only `main` is enabled for deployments.
 
-`/api/*` rewrites to Railway before the frontend SPA fallback. Other frontend paths such as `/puzzle/...` and `/reset-password` load the React app. API requests and HttpOnly auth cookies share the public web origin; the frontend does not need API tokens, Supabase secrets, or OpenAI keys. Do not put secrets in `VITE_*` variables.
+`/api/*` rewrites to Railway before the frontend SPA fallback. Other frontend paths such as `/puzzle/...` and `/login` load the React app. API requests and HttpOnly auth cookies share the public web origin; the frontend does not need API tokens, Supabase secrets, or OpenAI keys. Do not put secrets in `VITE_*` variables.
 
 The API explicitly accepts `SITE_URL` as its trusted browser origin even when the proxy rewrites Host. It rejects arbitrary forwarded-host headers. API responses use `Cache-Control: no-store` so a CDN cannot cache sessions or private puzzles.
 
@@ -115,15 +114,15 @@ OpenAI requests have a 90-second application timeout, below Vercel’s documente
 
 Use your own beta account and book photos:
 
-1. Signup, receive a new confirmation email, and open its link in another browser. Check that the page asks for confirmation without consuming the token automatically, then confirm and check sign-in. Confirm that reusing the link fails safely and permits resending a confirmation email. Also check the legacy callback in the original browser.
+1. Register a fresh email/password account and confirm immediate sign-in, profile creation, and no confirmation email step. Sign out and sign back in with the same credentials. Reject duplicate registration and an incorrect password.
 2. Sign in, save a puzzle, edit the profile, upload an avatar, and sign out.
-3. Request recovery, set a new password, confirm the old password fails, and confirm old app sessions no longer work.
+3. In Settings, change the password using the current password. Confirm the old password fails, the new one works, and older sessions no longer work. Check that old email links lead to password sign-in.
 4. Generate an English puzzle and translated puzzles from Bengali, Indonesian, French, and Spanish pages. Check rejection of a wrong selected language and unsuitable images.
 5. Publish a puzzle, play it from another account, and verify server-recorded time and the public leaderboard.
-6. Check narrow phone layouts, dark-mode persistence, direct puzzle links, and refreshing `/settings` or `/reset-password`.
+6. Check narrow phone layouts, dark-mode persistence, direct puzzle links, and refreshing `/settings` or `/login`.
 7. Restart/redeploy Railway and confirm profiles and puzzles persist in Supabase.
 
-Hosted Supabase, SMTP delivery, Railway networking, Linux container execution, and Vercel rewrites require these live checks; local tests use a PostgreSQL engine and mocked external services.
+Hosted Supabase, Railway networking, Linux container execution, and Vercel rewrites require these live checks; local tests use a PostgreSQL engine and mocked external services.
 
 ## 7. Release workflow
 
