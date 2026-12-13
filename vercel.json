@@ -45,7 +45,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://configure-seekquel-api.example.invalid/api/:path*"
+      "destination": "https://seekqual-production.up.railway.app/api/:path*"
     },
     {
       "source": "/((?!assets/|theme\\.js$|favicon\\.svg$).*)",
